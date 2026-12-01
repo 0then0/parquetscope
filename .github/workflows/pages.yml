@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: '24'
-      - uses: pnpm/action-setup@v6.1.0
+      - uses: pnpm/action-setup@v6.1.1
         with:
           version: '12.14.0'
       - run: pnpm --dir frontend install --frozen-lockfile
