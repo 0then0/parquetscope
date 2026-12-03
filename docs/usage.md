@@ -25,6 +25,11 @@ parquetscope setup --engine 2.0.0
 
 This is a separate, explicit step that needs the network. DuckDB 2.0.0 needs Python 3.11 or newer to host its environment. A capture that selects a version resolves the prepared environment and never installs anything; if it is missing, the capture stops with the exact `setup --engine` command. Without a selection a capture runs in the project's own interpreter (DuckDB 1.5.6), as before.
 
+`setup --engine` uses DuckDB wheels. Python 3.15 can prepare DuckDB 2.0.0 directly.
+For DuckDB 1.5.6, prepare the engine with ParquetScope on Python 3.10–3.14 and use the
+same `PARQUETSCOPE_HOME` for capture. If an earlier failed setup left a Python 3.15
+environment for DuckDB 1.5.6, use a fresh `PARQUETSCOPE_HOME` for setup and capture.
+
 In the CLI use `capture --manifest m.json --engine 2.0.0 --prefetch off`. In the UI open **Execution settings** and pick **Engine** and **Parquet prefetch**. Engine and prefetch selection apply to file sets only.
 
 `--prefetch off` sets `disable_parquet_prefetching = true`, `on` sets it to `false`, `default` leaves the engine's value. The capture sets the value before configuration is locked, reads it back and records the request and the engine's answer. An explicit request that the engine rejects, or whose read-back differs, fails the run. If even the default cannot be read back the capture is marked incomplete. The setting's effect depends on the engine version and the storage; see the [prefetch lab](prefetch-lab/README.md).
@@ -128,6 +133,23 @@ parquetscope capture events.parquet \
 ```
 
 The query must use columns present in your file. The command executes it once, consumes the result, saves the capture, and reports the SQL status and completeness. It exits unsuccessfully if the capture has errors or is incomplete. The output must be distinct from the source file, including when symlinks or hard links are involved.
+
+### Set a byte budget in CI
+
+```sh
+parquetscope capture events.parquet --sql 'SELECT * FROM input LIMIT 10' \
+  --max-server-written-bytes 15000000 --output run.parquetscope.json
+```
+
+The optional `--max-server-written-bytes N` accepts a non-negative integer, including zero,
+for either a single file or a file set (`--manifest`). The budget uses the capture's total
+`server_written_bytes`, the number of HTTP response-body bytes successfully written by the
+server. Client receipt and decoding require separate evidence.
+
+The command finishes the capture and saves the artifact before checking the budget. A complete,
+successful capture passes at or below `N`. Above `N`, the command exits with status 1 and reports
+the measured byte count, the limit, and the artifact path. SQL errors and incomplete captures
+report their original diagnostics without a budget verdict.
 
 ## Open and share captures
 

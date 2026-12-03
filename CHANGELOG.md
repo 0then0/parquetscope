@@ -4,6 +4,11 @@ User-visible changes are recorded here. Dates use YYYY-MM-DD. Entries under Unre
 
 ## [Unreleased]
 
+### Added
+
+- `capture --max-server-written-bytes N` checks an inclusive HTTP response-body byte budget for single files and file sets and retains the artifact when the budget is exceeded.
+- Backend CI covers Python 3.10 through 3.15.
+
 ## [0.5.0] - 2026-11-22
 
 ### Added

@@ -5,6 +5,16 @@ from pathlib import Path
 from .engines import SUPPORTED_ENGINES
 
 
+def _nonnegative_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("expected a non-negative integer") from error
+    if number < 0:
+        raise argparse.ArgumentTypeError("expected a non-negative integer")
+    return number
+
+
 def main():
     parser = argparse.ArgumentParser(
         prog="parquetscope", description="Inspect real Parquet HTTP reads"
@@ -42,6 +52,13 @@ def main():
     capture.add_argument("--sql", required=True)
     capture.add_argument("--output", required=True, type=Path)
     capture.add_argument("--deadline", type=float, default=30)
+    capture.add_argument(
+        "--max-server-written-bytes",
+        type=_nonnegative_int,
+        metavar="N",
+        help="Fail if a complete, successful capture exceeds N server-written body bytes. "
+        "N is a non-negative integer and the artifact is saved before checking",
+    )
     capture.add_argument(
         "--response-delay-ms",
         type=int,
@@ -163,6 +180,14 @@ def main():
             print(f"SQL {run.sql_status}; capture complete={run.capture.complete}; {args.output}")
             if run.sql_status != "succeeded" or run.errors or not run.capture.complete:
                 raise ValueError("; ".join(run.errors) or run.capture.reason)
+            limit = args.max_server_written_bytes
+            if limit is not None:
+                written = int(run.metrics.server_written_bytes)
+                if written > limit:
+                    raise ValueError(
+                        f"server_written_bytes {written} exceeds limit {limit}. "
+                        f"Artifact saved to {args.output}"
+                    )
         elif args.command == "viewer":
             # Import no execution modules and make no network requests.
             from .models import load_artifact_file

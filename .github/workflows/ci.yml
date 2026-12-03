@@ -12,13 +12,13 @@ env:
   PARQUETSCOPE_HOME: ${{ github.workspace }}/.runtime
 jobs:
   backend:
-    timeout-minutes: 15
+    timeout-minutes: ${{ matrix.python == '3.15' && 30 || 15 }}
     env:
       UV_PYTHON: ${{ matrix.python }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python: ['3.10', '3.13']
+        python: ['3.10', '3.11', '3.12', '3.13', '3.14', '3.15']
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -30,10 +30,19 @@ jobs:
         with:
           version: '0.13.1'
       - run: uv sync --frozen --python ${{ matrix.python }}
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: '4' # DuckDB 1.5.6 builds from source on Python 3.15
       - run: uv run parquetscope setup
       - run: uv run parquetscope setup --engine 1.5.6
+        if: matrix.python != '3.15'
       - run: uv run parquetscope setup --engine 2.0.0
         if: matrix.python != '3.10'  # DuckDB 2.0.0 wheels start at CPython 3.11
+      - name: Prepare isolated DuckDB 1.5.6 with Python 3.14
+        if: matrix.python == '3.15'
+        working-directory: ${{ runner.temp }}
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: uv run --python 3.14 -m parquetscope.cli setup --engine 1.5.6
       - run: uv run ruff check src tests scripts
       - run: uv run ruff format --check src tests scripts
       - run: uv run python scripts/generate_schema.py --check

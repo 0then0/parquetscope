@@ -58,6 +58,18 @@ def _check_version(version: str) -> None:
         raise ValueError(f"Unsupported DuckDB version {version!r}; use one of {SUPPORTED_ENGINES}")
 
 
+def _needs_older_python_for_wheel(version: str) -> bool:
+    # DuckDB 1.5.6 publishes version-specific wheels through Python 3.14.
+    return version == "1.5.6" and sys.version_info >= (3, 15)
+
+
+def _setup_instruction(version: str) -> str:
+    instruction = f"Run `parquetscope setup --engine {version}` (requires internet)"
+    if _needs_older_python_for_wheel(version):
+        instruction += " using ParquetScope on Python 3.10–3.14 with the same PARQUETSCOPE_HOME"
+    return instruction
+
+
 def _venv_python(root: Path) -> Path:
     scripts = "Scripts" if sys.platform == "win32" else "bin"
     return root / "venv" / scripts / ("python.exe" if sys.platform == "win32" else "python")
@@ -77,6 +89,10 @@ def prepare_engine(version: str) -> dict:
     python = _venv_python(root)
     try:
         if not python.exists():
+            if _needs_older_python_for_wheel(version):
+                raise RuntimeError(
+                    f"DuckDB {version} wheel unavailable. {_setup_instruction(version)}."
+                )
             subprocess.run([sys.executable, "-m", "venv", str(root / "venv")], check=True)
         subprocess.run(
             [
@@ -129,8 +145,7 @@ def resolve_engine(version: str) -> EngineEnv:
     python = _venv_python(root)
     if read_manifest(version) is None or not python.exists() or not (root / "extensions").is_dir():
         raise RuntimeError(
-            f"DuckDB {version} is not prepared. Run `parquetscope setup --engine {version}` "
-            "(requires internet) before capturing."
+            f"DuckDB {version} is not prepared. {_setup_instruction(version)} before capturing."
         )
     return EngineEnv(version, python, root / "extensions", isolated=True)
 

@@ -26,7 +26,9 @@ parquetscope serve --demo
 
 Open **http://127.0.0.1:8400** and choose **Run layout demo**. The demo creates two equivalent Parquet layouts and measures the same query against both.
 
-Python 3.10+ is required. The wheel includes the browser UI; Node.js is needed only for frontend development. `setup` downloads the signed httpfs extension for DuckDB 1.5.6 once. Subsequent local captures and offline viewing need no external internet, account, or cloud credentials.
+ParquetScope supports Python 3.10 through 3.15. On Python 3.15, the pinned DuckDB 1.5.6 dependency builds from source and requires a C++ toolchain.
+
+The ParquetScope wheel includes the browser UI. Node.js is needed only for frontend development. `setup` downloads the signed httpfs extension for DuckDB 1.5.6 once. Subsequent local captures and offline viewing need no external internet, account, or cloud credentials.
 
 To run from source instead:
 

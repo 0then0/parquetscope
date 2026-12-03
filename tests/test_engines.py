@@ -4,12 +4,13 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import duckdb
 import pytest
 
 import parquetscope.capture as capture_module
-from parquetscope import worker
+from parquetscope import engines, worker
 from parquetscope.analysis import reconcile_set
 from parquetscope.capture import capture_set, correlate
 from parquetscope.engines import SUPPORTED_ENGINES, read_manifest, resolve_engine
@@ -102,6 +103,27 @@ def test_unprepared_and_unsupported_engines_fail_before_any_worker(tmp_path, mon
     with pytest.raises(ValueError, match="Unsupported DuckDB version"):
         resolve_engine("1.4.3")
     assert not (tmp_path / "empty").exists(), "capture must not create or install anything"
+
+
+@pytest.mark.parametrize("operation", [engines.prepare_engine, engines.resolve_engine])
+def test_unprepared_duckdb_15_on_python_315_points_to_compatible_setup(
+    operation, tmp_path, monkeypatch
+):
+    engine_home = tmp_path / "empty"
+    monkeypatch.setenv("PARQUETSCOPE_HOME", str(engine_home))
+    monkeypatch.setattr(
+        engines,
+        "sys",
+        SimpleNamespace(version_info=(3, 15), platform=sys.platform, executable=sys.executable),
+    )
+
+    def forbidden(*_args, **_kwargs):
+        pytest.fail("An unavailable engine wheel must be diagnosed before starting a subprocess")
+
+    monkeypatch.setattr(engines.subprocess, "run", forbidden)
+    with pytest.raises(RuntimeError, match=r"setup --engine 1\.5\.6.*Python 3\.10–3\.14"):
+        operation("1.5.6")
+    assert not engine_home.exists()
 
 
 def test_selected_engine_runs_its_own_interpreter_and_extension_directory(
