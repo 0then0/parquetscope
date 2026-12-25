@@ -4,6 +4,10 @@ User-visible changes are recorded here. Dates use YYYY-MM-DD. Entries under Unre
 
 ## [Unreleased]
 
+### Added
+
+- `capture --max-requests N` limits the total number of GET and HEAD requests across a single file or a file set. Combine it with `--max-server-written-bytes` to report both violations after saving the artifact.
+
 ## [0.6.0] - 2026-12-03
 
 ### Added

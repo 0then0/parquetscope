@@ -59,6 +59,23 @@ def main():
         help="Fail if a complete, successful capture exceeds N server-written body bytes. "
         "N is a non-negative integer and the artifact is saved before checking",
     )
+    # These byte-budget abbreviations were unambiguous before --max-requests.
+    capture.add_argument(
+        "--max",
+        "--max-",
+        dest="max_server_written_bytes",
+        type=_nonnegative_int,
+        help=argparse.SUPPRESS,
+    )
+    capture.add_argument(
+        "--max-requests",
+        type=_nonnegative_int,
+        metavar="N",
+        help="Fail after saving a complete, successful capture if DuckDB logged more than "
+        "N GET and HEAD requests in total (N >= 0, integer). Count every request across "
+        "all files and phases, including input view creation, SELECT, unattributed requests "
+        "and repeats. Local file preparation is excluded",
+    )
     capture.add_argument(
         "--response-delay-ms",
         type=int,
@@ -180,14 +197,18 @@ def main():
             print(f"SQL {run.sql_status}; capture complete={run.capture.complete}; {args.output}")
             if run.sql_status != "succeeded" or run.errors or not run.capture.complete:
                 raise ValueError("; ".join(run.errors) or run.capture.reason)
+            violations = []
             limit = args.max_server_written_bytes
             if limit is not None:
                 written = int(run.metrics.server_written_bytes)
                 if written > limit:
-                    raise ValueError(
-                        f"server_written_bytes {written} exceeds limit {limit}. "
-                        f"Artifact saved to {args.output}"
-                    )
+                    violations.append(f"server_written_bytes {written} exceeds limit {limit}")
+            if args.max_requests is not None:
+                requests = run.metrics.get_count + run.metrics.head_count
+                if requests > args.max_requests:
+                    violations.append(f"request count {requests} exceeds limit {args.max_requests}")
+            if violations:
+                raise ValueError(f"{'; '.join(violations)}. Artifact saved to {args.output}")
         elif args.command == "viewer":
             # Import no execution modules and make no network requests.
             from .models import load_artifact_file

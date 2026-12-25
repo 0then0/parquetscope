@@ -134,22 +134,35 @@ parquetscope capture events.parquet \
 
 The query must use columns present in your file. The command executes it once, consumes the result, saves the capture, and reports the SQL status and completeness. It exits unsuccessfully if the capture has errors or is incomplete. The output must be distinct from the source file, including when symlinks or hard links are involved.
 
-### Set a byte budget in CI
+### Set request and byte budgets in CI
+
+Use both limits to catch an increase in small HTTP requests even when the response bodies
+still fit the byte budget.
 
 ```sh
 parquetscope capture events.parquet --sql 'SELECT * FROM input LIMIT 10' \
-  --max-server-written-bytes 15000000 --output run.parquetscope.json
+  --max-requests 20 --max-server-written-bytes 15000000 \
+  --output run.parquetscope.json
 ```
 
-The optional `--max-server-written-bytes N` accepts a non-negative integer, including zero,
-for either a single file or a file set (`--manifest`). The budget uses the capture's total
-`server_written_bytes`, the number of HTTP response-body bytes successfully written by the
-server. Client receipt and decoding require separate evidence.
+Each limit is optional and accepts a non-negative integer, including zero. Both apply to
+the whole capture, whether you supply one file or a file set (`--manifest`).
 
-The command finishes the capture and saves the artifact before checking the budget. A complete,
-successful capture passes at or below `N`. Above `N`, the command exits with status 1 and reports
-the measured byte count, the limit, and the artifact path. SQL errors and incomplete captures
-report their original diagnostics without a budget verdict.
+- `--max-requests N` checks `metrics.get_count + metrics.head_count`. Every GET and HEAD
+  in DuckDB's HTTP log counts once, including repeated reads of the same range and HEADs
+  with no response body. All phases count (`view_creation` for the `input` view, `select`
+  and `unattributed`). Local hashing and metadata extraction happen before HTTP capture.
+  The totals already sum all files. The independent server log verifies these observations
+  without adding to the count.
+- `--max-server-written-bytes N` checks `metrics.server_written_bytes`, the number of HTTP
+  response-body bytes successfully written by the server. Client receipt and decoding
+  require separate evidence.
+
+The command finishes the capture and saves the artifact before checking either limit.
+A complete, successful capture passes when each total is at or below its limit. If either
+limit is exceeded, the command exits with status 1 and reports each violation (actual
+total and limit) and the artifact path on stderr. SQL errors and incomplete captures
+retain their original diagnostics and skip both checks.
 
 ## Open and share captures
 
