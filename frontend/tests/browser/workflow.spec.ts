@@ -15,14 +15,21 @@ test("real demo, linked selections, comparison, JSON roundtrip and offline HTML"
   await expect(page.getByRole("status")).toContainText("Demo results match", { timeout: 30000 });
   await expect(page.getByRole("heading", { name: "Range lab" })).toBeVisible();
   await page.getByRole("button", { name: "Compare runs", exact: true }).click();
-  await expect(page.locator(".compare-values")).toHaveCount(2);
+  const comparison = page.getByRole("table", { name: "Observed metrics" });
+  const runs = comparison.getByRole("columnheader");
+  await expect(runs).toHaveCount(3);
+  await page.setViewportSize({ width: 320, height: 1000 });
+  await expect(page.locator(".run-item[aria-current]")).toBeInViewport({ ratio: 0.99 });
+  await expect(page.getByLabel("Compare with run")).toBeInViewport();
+  expect(await comparison.evaluate((table) => table.scrollWidth <= innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 1100 });
   await page
     .getByRole("navigation", { name: "Query runs" })
     .getByRole("button", { name: /original.parquet/ })
     .click();
   await page.getByRole("button", { name: "Compare runs", exact: true }).click();
-  await expect(page.locator(".compare-values h3").nth(0)).toContainText("original.parquet");
-  await expect(page.locator(".compare-values h3").nth(1)).toContainText("sorted.parquet");
+  await expect(runs.nth(1)).toContainText("original.parquet");
+  await expect(runs.nth(2)).toContainText("sorted.parquet");
   await page
     .getByRole("navigation", { name: "Query runs" })
     .getByRole("button", { name: /sorted.parquet/ })
@@ -66,6 +73,11 @@ test("real demo, linked selections, comparison, JSON roundtrip and offline HTML"
   await (await jsonDownload).saveAs(jsonPath);
   const data = JSON.parse(await readFile(jsonPath, "utf8"));
   expect(data.capture.complete).toBe(true);
+  const count = data.server_observations.length;
+  await expect(page.locator(".metrics-strip dd").first()).toHaveText(
+    `${count} ${data.metrics.get_count} GET + ${data.metrics.head_count} HEAD`,
+  );
+  await expect(page.locator(".run-item[aria-current]")).toContainText(`${count} requests`);
   expect(data.preview).toBeUndefined();
   await page.getByLabel("Import artifact").setInputFiles(jsonPath);
   await expect(page.getByRole("status")).toContainText("Artifact opened locally");

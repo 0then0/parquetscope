@@ -8,6 +8,7 @@ import {
   fileTitle,
   isSetRun,
   type Run,
+  requestCount,
 } from "./model";
 import { Pagination } from "./Pagination";
 
@@ -68,7 +69,7 @@ export function FileOverview({
     });
     const key = (r: Row): bigint | string => {
       if (sort === "size") return BigInt(r.file.size);
-      if (sort === "requests") return BigInt(r.metrics.get_count + r.metrics.head_count);
+      if (sort === "requests") return BigInt(requestCount(r.metrics));
       if (sort === "bytes") return BigInt(r.metrics.server_written_bytes);
       return fileTitle(r.file);
     };
@@ -181,7 +182,8 @@ export function FileOverview({
                   </td>
                   <td title={exact(file.size)}>{bytes(file.size)}</td>
                   <td>
-                    {metrics.get_count} GET / {metrics.head_count} HEAD
+                    <b>{requestCount(metrics)}</b> · {metrics.get_count} GET + {metrics.head_count}{" "}
+                    HEAD
                   </td>
                   {phased && <td>{binding}</td>}
                   <td title={exact(metrics.server_written_bytes)}>

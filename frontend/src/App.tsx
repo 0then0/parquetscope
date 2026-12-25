@@ -16,6 +16,7 @@ import {
   parseArtifactValue,
   prefetchText,
   type Run,
+  requestCount,
   type Settings,
   type Structure,
 } from "./model";
@@ -203,6 +204,7 @@ export default function App({ lab }: { lab?: LabData }) {
   const stopped = useRef(false);
   const mounted = useRef(true);
   const fileRef = useRef<HTMLInputElement>(null);
+  const activeRunButton = useRef<HTMLButtonElement>(null);
   const run = runs.find((r) => r.id === active);
   const file = run ? (run.files.find((f) => f.id === fileId) ?? defaultFile(run)) : undefined;
   const other =
@@ -240,6 +242,19 @@ export default function App({ lab }: { lab?: LabData }) {
     },
     [lab],
   );
+  useEffect(() => {
+    const button = activeRunButton.current;
+    const list = button?.parentElement;
+    if (!active || !button || !list) return;
+    const observer = new ResizeObserver(() => {
+      const item = button.getBoundingClientRect();
+      const bounds = list.getBoundingClientRect();
+      if (item.right > bounds.right) list.scrollLeft += item.right - bounds.right;
+      else if (item.left < bounds.left) list.scrollLeft += item.left - bounds.left;
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [active]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try {
@@ -490,7 +505,7 @@ export default function App({ lab }: { lab?: LabData }) {
         <div className="brand">
           <Mark />
           <span>
-            ParquetScope<small>v0.5.0 / LOCAL INSPECTOR</small>
+            ParquetScope<small>LOCAL INSPECTOR</small>
           </span>
         </div>
         <button type="button" className="import-button" onClick={() => fileRef.current?.click()}>
@@ -517,7 +532,9 @@ export default function App({ lab }: { lab?: LabData }) {
             <button
               type="button"
               key={r.id}
+              ref={r.id === active ? activeRunButton : null}
               className={`run-item ${r.id === active ? "active" : ""}`}
+              aria-current={r.id === active ? "true" : undefined}
               onClick={() => activate(r)}
             >
               <span className={`run-dot ${r.capture.complete ? "ok" : "warn"}`} />
@@ -525,8 +542,9 @@ export default function App({ lab }: { lab?: LabData }) {
                 <strong>{r.label}</strong>
                 <small>
                   Run {String(i + 1).padStart(2, "0")}
-                  {r.files.length > 1 ? ` · ${r.files.length} files` : ""} · {r.metrics.get_count}{" "}
-                  GET · {r.sql_status}
+                  {r.files.length > 1 ? ` · ${r.files.length} files` : ""} ·{" "}
+                  {requestCount(r.metrics)} requests · {r.sql_status}
+                  {!r.capture.complete && " · partial"}
                 </small>
               </span>
               <span className="run-arrow">↗</span>
@@ -546,7 +564,7 @@ export default function App({ lab }: { lab?: LabData }) {
             {connected ? "Loopback session" : "Offline viewer"}
           </div>
           <label className="theme-control">
-            Appearance
+            <span>Appearance</span>
             <select
               aria-label="Appearance"
               value={theme}
@@ -567,7 +585,7 @@ export default function App({ lab }: { lab?: LabData }) {
             <span>{run?.label ?? "Range inspector"}</span>
           </div>
           <div className="header-actions">
-            <span className="version-tag">DuckDB 1.5.6</span>
+            {run && <span className="version-tag">DuckDB {run.duckdb_version}</span>}
             <button
               type="button"
               disabled={!run}
@@ -823,23 +841,37 @@ export default function App({ lab }: { lab?: LabData }) {
                   Observed subset only. {run.capture.reason}
                 </div>
               )}
-              <div className="metrics-strip">
-                <span>
-                  <b>{run.query_duration_ms?.toFixed(1) ?? "Unknown"} ms</b> SELECT
-                </span>
-                <span>
-                  <b>{run.metrics.get_count}</b> GET / <b>{run.metrics.head_count}</b> HEAD
-                </span>
-                <span title={exact(run.metrics.server_written_bytes)}>
-                  <b>{bytes(run.metrics.server_written_bytes)}</b> server wrote
-                </span>
-                <span title={exact(run.metrics.unique_coverage_bytes)}>
-                  <b>{bytes(run.metrics.unique_coverage_bytes)}</b> unique coverage
-                </span>
-                <span title={exact(run.metrics.repeated_coverage_bytes)}>
-                  <b>{bytes(run.metrics.repeated_coverage_bytes)}</b> repeated coverage
-                </span>
-              </div>
+              <dl className="metrics-strip">
+                <div>
+                  <dt>HTTP requests{!run.capture.complete && " (observed)"}</dt>
+                  <dd>
+                    {requestCount(run.metrics)}{" "}
+                    <small>
+                      {run.metrics.get_count} GET + {run.metrics.head_count} HEAD
+                    </small>
+                  </dd>
+                </div>
+                <div title={exact(run.metrics.server_written_bytes)}>
+                  <dt>Server wrote</dt>
+                  <dd>{bytes(run.metrics.server_written_bytes)}</dd>
+                </div>
+                <div title={exact(run.metrics.unique_coverage_bytes)}>
+                  <dt>Unique coverage</dt>
+                  <dd>{bytes(run.metrics.unique_coverage_bytes)}</dd>
+                </div>
+                <div title={exact(run.metrics.repeated_coverage_bytes)}>
+                  <dt>Repeated coverage</dt>
+                  <dd>{bytes(run.metrics.repeated_coverage_bytes)}</dd>
+                </div>
+                <div>
+                  <dt>SELECT duration</dt>
+                  <dd>
+                    {run.query_duration_ms === null
+                      ? "Unknown"
+                      : `${run.query_duration_ms.toFixed(1)} ms`}
+                  </dd>
+                </div>
+              </dl>
               <details className="captured-query">
                 <summary>Captured SELECT</summary>
                 <pre>{run.sql}</pre>
@@ -870,24 +902,27 @@ export default function App({ lab }: { lab?: LabData }) {
                     </button>
                   ))}
                 </nav>
-                {view === "compare" && (
-                  <select
-                    aria-label="Compare with run"
-                    value={other?.id ?? ""}
-                    onChange={(e) => {
-                      const comparison = runs.find((r) => r.id === e.target.value);
-                      if (lab && comparison) navigate(run, "compare", comparison);
-                      else setCompareId(e.target.value);
-                    }}
-                  >
-                    {runs
-                      .filter((r) => r.id !== active)
-                      .map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.label} · {r.id.slice(0, 6)}
-                        </option>
-                      ))}
-                  </select>
+                {view === "compare" && other && (
+                  <label>
+                    Compare with
+                    <select
+                      aria-label="Compare with run"
+                      value={other.id}
+                      onChange={(e) => {
+                        const comparison = runs.find((r) => r.id === e.target.value);
+                        if (lab && comparison) navigate(run, "compare", comparison);
+                        else setCompareId(e.target.value);
+                      }}
+                    >
+                      {runs
+                        .filter((r) => r.id !== active)
+                        .map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.label} · {r.id.slice(0, 6)}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
                 )}
                 <span className="micro">ALL OFFSETS IN BYTES · [START, END)</span>
               </div>
@@ -1028,9 +1063,11 @@ export default function App({ lab }: { lab?: LabData }) {
                   <dd>{run.capture.scope}</dd>
                   <dt>Independent server reconciliation</dt>
                   <dd>
-                    {run.capture.reconciled
-                      ? "Matched by response ID, method, range, status and length"
-                      : "Incomplete / mismatched"}
+                    {!run.capture.reconciled
+                      ? "Incomplete / mismatched"
+                      : run.engine?.request_correlation === "ordered_tuple_match"
+                        ? "Matched by file, method, range, status and length, then by start order"
+                        : "Matched by response ID, method, range, status and length"}
                   </dd>
                   {run.files.length === 1 ? (
                     <>
@@ -1099,9 +1136,7 @@ export default function App({ lab }: { lab?: LabData }) {
           )}
           {lab && <LabDetails lab={lab} />}
           <footer className="page-footer">
-            <span>
-              ParquetScope <b>v0.2</b>
-            </span>
+            <span>{run ? `Captured with ParquetScope ${run.app_version}` : "ParquetScope"}</span>
             <span>HTTP intervals · half-open byte offsets</span>
             <span>LOCAL / NO TELEMETRY</span>
           </footer>

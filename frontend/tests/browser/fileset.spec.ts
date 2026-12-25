@@ -59,7 +59,7 @@ test("file-set capture: overview, per-file inspector, comparison and offline vie
   await capture(page, FLAT, SELECTIVE);
   await expect(page.locator(".file-overview")).toContainText("8 files · 8 with GET");
   await page.getByRole("button", { name: "Compare runs", exact: true }).click();
-  await expect(page.locator(".compare-values")).toHaveCount(2);
+  await expect(page.locator(".compare-metrics thead th")).toHaveCount(3);
   await expect(page.locator(".compare-panel .panel-heading").first()).toContainText(
     "Identical file bytes (SHA-256) at different logical locations",
   );
@@ -104,7 +104,7 @@ test("file-set capture: overview, per-file inspector, comparison and offline vie
   await viewer.getByLabel("Import artifact").setInputFiles(hivePath);
   await expect(viewer.getByRole("status")).toContainText("Artifact opened locally");
   await viewer.getByRole("button", { name: "Compare runs", exact: true }).click();
-  await expect(viewer.locator(".compare-values")).toHaveCount(2);
+  await expect(viewer.locator(".compare-metrics thead th")).toHaveCount(3);
   await expect(viewer.locator(".compare-files tbody tr")).toHaveCount(8);
   expect(external).toEqual([]);
   expect(errors).toEqual([]);
@@ -217,7 +217,8 @@ test("engine and prefetch selection are captured, recorded and compared", async 
   const partner = page.getByLabel("Compare with run");
   await partner.selectOption({ index: (await partner.locator("option").count()) - 1 });
   const compare = page.locator(".compare-panel");
-  await expect(compare.locator(".compare-values")).toHaveCount(2);
+  await expect(compare.locator(".compare-metrics thead th")).toHaveCount(3);
+  await expect(page.locator(".version-tag")).toHaveText("DuckDB 2.0.0");
   await expect(compare).toContainText("1.5.6 · httpfs");
   await expect(compare).toContainText("2.0.0 · httpfs");
   await expect(compare).toContainText("default → false");

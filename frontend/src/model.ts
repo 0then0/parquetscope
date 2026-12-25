@@ -632,6 +632,10 @@ export function parseArtifact(text: string): Run {
   }
   return parseArtifactValue(value);
 }
+export function requestCount(metrics: Pick<Totals, "get_count" | "head_count">): number {
+  return metrics.get_count + metrics.head_count;
+}
+
 export function bytes(value: string | null): string {
   if (value === null) return "Unknown";
   const n = BigInt(value);

@@ -46,35 +46,56 @@ def main():
     serve.add_argument("--port", type=int, default=8400)
     demo = sub.add_parser("demo", help="Generate two layouts, capture and verify both queries")
     demo.add_argument("--output", type=Path, default=Path("demo-output"))
-    capture = sub.add_parser("capture", help="Capture one SELECT as an artifact")
+    capture = sub.add_parser(
+        "capture",
+        help="Capture one SELECT as an artifact",
+        description="Capture one SELECT against the input view. Give one file or --manifest.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "Example for CI\n"
+            "  parquetscope capture events.parquet \\\n"
+            "    --sql 'SELECT count(*) FROM input' --output run.json \\\n"
+            "    --max-requests 20 --max-server-written-bytes 15000000"
+        ),
+    )
     capture.add_argument("file", nargs="?", type=Path, help="One Parquet file (v4 artifact)")
     capture.add_argument("--manifest", type=Path, help="A file-set manifest (v4 artifact)")
-    capture.add_argument("--sql", required=True)
-    capture.add_argument("--output", required=True, type=Path)
-    capture.add_argument("--deadline", type=float, default=30)
+    capture.add_argument("--sql", required=True, help="One SELECT statement to execute")
+    capture.add_argument("--output", required=True, type=Path, help="Save the JSON artifact here")
     capture.add_argument(
+        "--deadline",
+        type=float,
+        default=30,
+        metavar="SECONDS",
+        help="Execution time limit in seconds (0 < SECONDS <= 300, default 30)",
+    )
+    limits = capture.add_argument_group(
+        "CI limits",
+        "Use either or both limits. N is a non-negative integer. Equality passes.\n"
+        "Limits apply only to complete, successful captures. If exceeded, capture\n"
+        "saves the artifact, reports all violations on stderr and exits with code 1.",
+    )
+    limits.add_argument(
         "--max-server-written-bytes",
         type=_nonnegative_int,
         metavar="N",
-        help="Fail if a complete, successful capture exceeds N server-written body bytes. "
-        "N is a non-negative integer and the artifact is saved before checking",
+        help="Maximum response-body bytes written by the server across all files",
     )
     # These byte-budget abbreviations were unambiguous before --max-requests.
-    capture.add_argument(
+    limits.add_argument(
         "--max",
         "--max-",
         dest="max_server_written_bytes",
         type=_nonnegative_int,
         help=argparse.SUPPRESS,
     )
-    capture.add_argument(
+    limits.add_argument(
         "--max-requests",
         type=_nonnegative_int,
         metavar="N",
-        help="Fail after saving a complete, successful capture if DuckDB logged more than "
-        "N GET and HEAD requests in total (N >= 0, integer). Count every request across "
-        "all files and phases, including input view creation, SELECT, unattributed requests "
-        "and repeats. Local file preparation is excluded",
+        help="Maximum GET + HEAD requests logged by DuckDB across all files. Counts repeats "
+        "and all phases (input view creation, SELECT and unattributed requests). "
+        "Excludes local file preparation",
     )
     capture.add_argument(
         "--response-delay-ms",

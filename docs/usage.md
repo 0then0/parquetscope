@@ -148,6 +148,10 @@ parquetscope capture events.parquet --sql 'SELECT * FROM input LIMIT 10' \
 Each limit is optional and accepts a non-negative integer, including zero. Both apply to
 the whole capture, whether you supply one file or a file set (`--manifest`).
 
+To choose a baseline, open a complete capture in the viewer. **HTTP requests** shows
+the total alongside the GET and HEAD counts. **Compare runs** shows the same metrics
+side by side. For the exact byte count, expand **Captured SQL & measurement sources**.
+
 - `--max-requests N` checks `metrics.get_count + metrics.head_count`. Every GET and HEAD
   in DuckDB's HTTP log counts once, including repeated reads of the same range and HEADs
   with no response body. All phases count (`view_creation` for the `input` view, `select`

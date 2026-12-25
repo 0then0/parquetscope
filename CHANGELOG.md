@@ -8,6 +8,14 @@ User-visible changes are recorded here. Dates use YYYY-MM-DD. Entries under Unre
 
 - `capture --max-requests N` limits the total number of GET and HEAD requests across a single file or a file set. Combine it with `--max-server-written-bytes` to report both violations after saving the artifact.
 
+### Changed
+
+- The viewer shows HTTP request totals alongside GET and HEAD counts. `capture --help` groups both CI limits and includes an example.
+
+### Fixed
+
+- Run comparison keeps values aligned with their labels on narrow screens. The viewer reports the engine and capture versions from the selected artifact.
+
 ## [0.6.0] - 2026-12-03
 
 ### Added

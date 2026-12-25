@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { comparabilityNotes, compareComposition, readDifferences } from "./compare";
-import { bytes, exact, fileTitle, isSetRun, type Run, rangeText } from "./model";
+import { bytes, exact, fileTitle, isSetRun, type Run, rangeText, requestCount } from "./model";
 import { Pagination } from "./Pagination";
 
 const PAGE = 20;
@@ -24,6 +24,7 @@ export function Comparison({
     "Prefetch disabled (requested → engine)",
     "HTTP profile (effective)",
     "SQL outcome / capture",
+    "HTTP requests",
     "GET requests",
     "HEAD requests",
     "Confirmed ranges",
@@ -46,6 +47,7 @@ export function Comparison({
       ? `${r.http_profile.effective.response_delay_ms} ms / ${r.http_profile.effective.body_bytes_per_second?.toLocaleString("en-US") ?? "unlimited"} B/s`
       : "Not recorded",
     `${r.sql_status} / ${r.capture.complete ? "complete" : "partial"}`,
+    String(requestCount(r.metrics)),
     String(r.metrics.get_count),
     String(r.metrics.head_count),
     bytes(r.metrics.confirmed_range_bytes),
@@ -76,27 +78,27 @@ export function Comparison({
           {runLabels[0]} ↔ {runLabels[1]}
         </span>
       </div>
-      <div className="compare-grid">
-        <div className="compare-labels">
-          <h3>Observed metric</h3>
-          {labels.map((l) => (
-            <div key={l}>{l}</div>
-          ))}
-        </div>
-        {[a, b].map((r, i) => (
-          <div className="compare-values" key={r.id}>
-            <h3>
-              <span className="run-letter">{runLabels[i]}</span>
-              {r.label}
-            </h3>
-            {(i ? bv : av).map((v, j) => (
-              <div key={labels[j]} className={av[j] !== bv[j] ? "difference" : ""}>
-                {v}
-              </div>
+      <table className="compare-metrics" aria-label="Observed metrics">
+        <thead>
+          <tr>
+            <th scope="col">Observed metric</th>
+            {[a, b].map((r, i) => (
+              <th scope="col" key={r.id}>
+                <span className="run-letter">{runLabels[i]}</span> {r.label}
+              </th>
             ))}
-          </div>
-        ))}
-      </div>
+          </tr>
+        </thead>
+        <tbody>
+          {labels.map((label, i) => (
+            <tr key={label} className={av[i] !== bv[i] ? "difference" : ""}>
+              <th scope="row">{label}</th>
+              <td>{av[i]}</td>
+              <td>{bv[i]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       {sets && (
         <>
           <div className="panel-heading compare-subheading">

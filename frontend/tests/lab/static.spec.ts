@@ -91,8 +91,15 @@ test("static three-run lab, linked selection, B/C comparison, project path and t
   await page.getByRole("link", { name: "Compare B ↔ C", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Run comparison", exact: true })).toBeVisible();
   await expect(page.locator(".compare-panel .tag")).toHaveText("B ↔ C");
-  await expect(page.locator(".compare-values").nth(0)).toContainText("118");
-  await expect(page.locator(".compare-values").nth(1)).toContainText("10");
+  const metrics = page.getByRole("table", { name: "Observed metrics" });
+  await expect(metrics.getByRole("row", { name: /GET requests/ }).getByRole("cell")).toHaveText([
+    "118",
+    "10",
+  ]);
+  await expect(metrics.getByRole("row", { name: /HTTP requests/ }).getByRole("cell")).toHaveText([
+    "120",
+    "12",
+  ]);
   await page.reload();
   await expect(page.locator(".compare-panel .tag")).toHaveText("B ↔ C");
   for (const id of ["A", "B", "C"]) {
