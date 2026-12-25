@@ -4,6 +4,8 @@ User-visible changes are recorded here. Dates use YYYY-MM-DD. Entries under Unre
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-25
+
 ### Added
 
 - `capture --max-requests N` limits the total number of GET and HEAD requests across a single file or a file set. Combine it with `--max-server-written-bytes` to report both violations after saving the artifact.
@@ -101,3 +103,4 @@ Initial release.
 [0.5.0]: https://github.com/0then0/parquetscope/releases/tag/v0.5.0
 [0.4.0]: https://github.com/0then0/parquetscope/releases/tag/v0.4.0
 [0.6.0]: https://github.com/0then0/parquetscope/releases/tag/v0.6.0
+[0.7.0]: https://github.com/0then0/parquetscope/releases/tag/v0.7.0
